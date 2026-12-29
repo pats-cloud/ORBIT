@@ -6,7 +6,7 @@ samples, evaluates intermediate states, and converts units for the interface.
 
 from bisect import bisect_right
 from dataclasses import dataclass
-from math import hypot, isclose, isfinite, pi, sqrt
+from math import hypot, isclose, isfinite, pi, sqrt, ulp
 
 from orbit.collision import SimulationResult, simulate_until_impact
 from orbit.diagnostics import (
@@ -186,9 +186,14 @@ class Playback:
     def step(self) -> None:
         """Pause and move to the next stored physics sample (including impact)."""
         self.pause()
-        index = bisect_right(self.trajectory.times, self.time)
-        if index < len(self.trajectory.times):
-            self.seek(self.trajectory.times[index])
+        times = self.trajectory.times
+        index = bisect_right(times, self.time)
+        # A fractional timestep can store e.g. 12 * 0.1 one float above
+        # a seek to 1.2 s. Skip this duplicate, but never skip final contact.
+        if index + 1 < len(times) and times[index] - self.time <= ulp(self.time):
+            index += 1
+        if index < len(times):
+            self.seek(times[index])
 
 
 @dataclass(frozen=True)

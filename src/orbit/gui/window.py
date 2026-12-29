@@ -466,8 +466,11 @@ class MissionWindow(QMainWindow):
     def _seek(self, value):
         if self.playback and not self.calculating:
             self.playback.pause()
-            fraction = value / self.timeline.maximum()
-            self.playback.seek(self.playback.trajectory.duration * fraction)
+            duration = self.playback.trajectory.duration
+            end = self.timeline.maximum()
+            # Divide last to avoid rounding a whole-second seek just below
+            # its sample. Keep the exact terminal time for refined impacts.
+            self.playback.seek(duration if value == end else duration * value / end)
             self.refresh_frame()
 
     def _speed_changed(self, text):

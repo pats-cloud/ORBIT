@@ -118,6 +118,14 @@ def test_play_pause_restart_step_and_seek(missions):
     assert not playback.playing
 
 
+def test_single_step_after_seeking_with_a_fractional_timestep():
+    config = MissionConfig(800, 0, 0.1)
+    playback = Playback(Trajectory.calculate(config))
+    playback.seek(1.2)
+    playback.step()
+    assert playback.time == 1.3
+
+
 def test_playback_stops_exactly_at_first_impact(missions):
     playback = Playback(missions[3])
     playback.play()

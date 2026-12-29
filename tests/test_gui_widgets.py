@@ -138,6 +138,15 @@ def test_earth_modes_render_at_desktop_and_laptop_sizes(window, app, mode, expan
     assert window.view.zoom == 1
 
 
+def test_single_step_after_seeking_to_a_sample(window, app):
+    window.initialize_mission()
+    finish_calculation(window, app)
+    window.timeline.setValue(45)  # 45 / 10,000 of a 12,000-second mission
+    assert window.playback.time == 54
+    window.single_step()
+    assert window.playback.time == 55
+
+
 def test_timeline_endpoints_remain_seekable_near_impact(window, app):
     window.presets.setCurrentIndex(3)
     window.initialize_mission()

@@ -15,9 +15,9 @@ mode and camera controls sit above the orbital view; vectors are under Advanced
 Settings. Older screenshots and the implementation record below describe the
 original layout.
 
-The latest local review passed **323 tests** (11.47 s). Two playback tests
-cover clock rounding at minute and hour boundaries and seeking to the exact
-start and impact time when playback is already close to either endpoint.
+The latest local review passed **325 tests** (12.38 s). Playback tests cover
+clock rounding at minute and hour boundaries, seeking to exact start and
+impact times, and single-stepping after a seek with whole or fractional timesteps.
 The earlier layout fix resolved an overlap
 between the orbital canvas and legend at 1080×680 when surface impact and
 expanded diagnostics were both visible, by allowing the canvas to shrink
