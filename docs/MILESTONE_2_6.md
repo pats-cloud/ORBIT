@@ -15,7 +15,12 @@ mode and camera controls sit above the orbital view; vectors are under Advanced
 Settings. Older screenshots and the implementation record below describe the
 original layout.
 
-The latest local review passed **325 tests** (12.38 s). Playback tests cover
+The latest local review passed **329 tests** (18.13 s). Input tests cover
+typed edits, Play immediately after an edit, changing presets during a
+calculation, and the rendered positions at 400, 800 and 2,000 km. The
+Windows app also showed the satellite moving outward against a fixed Earth
+after changing the circular launch altitude from 800 to 2,000 km and pressing
+Enter. Playback tests cover
 clock rounding at minute and hour boundaries, seeking to exact start and
 impact times, and single-stepping after a seek with whole or fractional timesteps.
 The earlier layout fix resolved an overlap
@@ -24,8 +29,7 @@ expanded diagnostics were both visible, by allowing the canvas to shrink
 within the available height. The existing regression test exercises this case.
 All five presets passed `experiments/gui_validation.py`; current results are in
 `experiments/results/gui_refinement_validation.csv`, with eight reproducible
-offscreen screenshots under `docs/screenshots/refined/`. These checks do not
-constitute a fresh native desktop inspection.
+offscreen screenshots under `docs/screenshots/refined/`.
 
 Preset inputs now retain full calculated precision independently of display
 rounding. Pending edits are distinguished from the active mission, and changing
@@ -72,16 +76,18 @@ uncommitted. Nothing was pushed or merged, and `main` was not modified.
 1. Choose a preset, or enter altitude and tangential velocity. Velocity and
    circular-speed percentage update one another. Changing altitude preserves
    the selected percentage and recalculates speed.
-2. Select **Initialize mission**. The previous mission pauses while a background
-   worker computes the new trajectory. Only successful results replace it.
+2. Press **Enter** or move focus out of the field. Edits and presets trigger
+   a background calculation automatically. The new mission starts at time zero
+   and resumes if playback was running. **Apply and restart** recalculates
+   immediately and pauses at the start.
 3. Use **Play** and **Pause** to control the mission clock. **Restart** returns
    to the initial state and pauses. **Single-step** pauses and selects the next
    stored physics sample, including a partial final impact step.
 4. Select 1x, 10x, 50x, 100x, 500x, or 1000x. The timeline supports seeking;
    scrubbing pauses playback. A finished mission must be restarted to play again.
 5. Choose **Realistic** or **Technical**, toggle direction vectors, and zoom
-   using the buttons or mouse wheel. **Reset camera** fits the entire trajectory
-   around Earth's center. Settings provides the same rendering toggles and credit.
+   using the buttons or mouse wheel. **Reset view** restores the default scale
+   for this mission. Toggle vectors under **Advanced Settings**.
 
 Each mission has a 12,000 s horizon or stops at the first detected surface
 contact. GUI input limits are 0–100,000 km altitude, 0–30 km/s tangential speed,
@@ -91,8 +97,8 @@ numeric ranges, and the independent configuration model rejects wrong types,
 booleans, NaN, infinity, and out-of-range values. Surface starts terminate at t=0.
 Below-surface starts are disallowed by the GUI.
 
-The primary Initialize button stays visible on short displays. Configuration
-and telemetry sidebars scroll independently. The minimum window is 1080×680
+The **Apply and restart** button stays visible on short displays. The
+configuration panel scrolls independently. The minimum window is 1080×680
 device-independent pixels; 1920×1080 and 2560×1440 layouts are supported.
 
 ## How rendering and physics interact
@@ -110,7 +116,9 @@ Mission inputs (km, km/s) -> convert to SI -> immutable SatelliteState
 
 `CalculationWorker` is a `QThread` that calls the existing collision-aware
 simulator. Only Python data crosses back to the GUI thread; the worker never
-touches Qt widgets. Initialization is disabled until it finishes. Failure retains
+touches Qt widgets. Quick edits are grouped for 200 ms. During a calculation,
+inputs remain editable. If they change, the old result is discarded and the
+latest configuration runs next. A failed update retains
 the previous trajectory and name and exposes an error. Closing during a bounded
 calculation waits for it to finish before destroying the thread.
 
@@ -148,6 +156,13 @@ this does not remove engine samples or change telemetry/collision calculations.
 Apogee and perigee are labeled analytical references from the initial eccentricity
 vector and `a(1±e)`. Markers are omitted for near-circular, radial, unbound, and
 inside-Earth apsides. Their geography is not a calculated ground location.
+
+At the default zoom, low orbits share a 9,000 km reference radius, so a change
+from 400 to 2,000 km moves the satellite while Earth stays the same size.
+For paths reaching beyond 8,500 km from Earth's center the reference radius
+increases to the largest sampled radius plus 500 km. A cyan ruler at launch
+measures the distance from the modeled surface to the spacecraft center when
+the view has room. Its solar panels follow the local horizon for readability.
 
 The camera uses one pixels-per-meter factor for x and y, inverting only screen
 y. Earth always has radius `EARTH_RADIUS_M` in that transform. The satellite

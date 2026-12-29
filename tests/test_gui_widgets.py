@@ -47,10 +47,10 @@ def window(app):
 
 def finish_calculation(window, app):
     deadline = perf_counter() + 10
-    while window.calculating and perf_counter() < deadline:
+    while (window.calculating or window._auto_apply.isActive()) and perf_counter() < deadline:
         QTest.qWait(5)
         app.processEvents()
-    assert not window.calculating, "Background calculation did not finish"
+    assert not window._auto_apply.isActive() and not window.calculating, "Update did not finish"
     assert window.playback is not None
     assert not window.error_label.text()
 
@@ -203,7 +203,7 @@ def test_failed_calculation_preserves_previous_mission(window, app, monkeypatch)
     assert window.pending_label.text() == "Pending changes"
 
 
-def test_pending_edits_do_not_relabel_or_change_active_mission(window, app):
+def test_edits_replace_the_active_mission_only_after_calculation(window, app):
     window.initialize_mission()
     finish_calculation(window, app)
     window.playback.seek(500)
@@ -218,11 +218,80 @@ def test_pending_edits_do_not_relabel_or_change_active_mission(window, app):
     assert window.playback.trajectory is original
     assert window.playback.time == 500
     assert window.last_frame is frame
-    window.initialize_mission()
     finish_calculation(window, app)
     assert window._active_name == "Custom configuration"
     assert window.pending_label.text() == "Matches active mission"
     assert window.playback.time == 0
+    assert not window.playback.playing
+    assert window.playback.trajectory.config.velocity_km_s == pytest.approx(
+        original.config.velocity_km_s * .97)
+
+
+def test_typed_altitude_and_speed_apply_without_initialize(window, app):
+    window.initialize_mission()
+    finish_calculation(window, app)
+    for field, text, key in ((window.altitude, "1200", Qt.Key.Key_Return),
+                             (window.velocity, "6.5", Qt.Key.Key_Tab)):
+        field.setFocus()
+        field.lineEdit().selectAll()
+        QTest.keyClicks(field, text)
+        QTest.keyClick(field, key)
+        finish_calculation(window, app)
+    assert window.readouts["altitude"].text() == "1,200.0"
+    assert window.readouts["speed"].text() == "6.500"
+    assert window.view.trajectory.result.termination_reason == "earth_impact"
+
+
+def test_play_immediately_after_edit_runs_new_config(window, app):
+    window.initialize_mission()
+    finish_calculation(window, app)
+    window.velocity.setValue(0)
+    window.play_button.click()
+    finish_calculation(window, app)
+    assert window.playback.playing
+    assert window.last_frame.speed() == 0
+    assert window.view.trajectory.duration == pytest.approx(445.735, abs=.001)
+
+
+def test_altitude_edits_move_satellite_at_constant_earth_scale(window, app):
+    window.initialize_mission()
+    finish_calculation(window, app)
+    view = window.view
+    positions = []
+    for altitude in (400, 800, 2000):
+        window.altitude.setValue(altitude)
+        finish_calculation(window, app)
+        assert not view.grab().isNull()
+        positions.append(view._points[0].x())
+        assert view.state.altitude() == pytest.approx(altitude * 1000)
+    first, second, third = positions
+    assert first < second < third
+    # At a fixed scale a 1,200 km increase spans three times as many pixels.
+    assert third - second == pytest.approx(3 * (second - first))
+    window.altitude.setValue(100_000)
+    finish_calculation(window, app)
+    view.grab()
+    assert all(0 < p.x() < view.width() and 0 < p.y() < view.height()
+               for p in view._points)
+
+
+def test_latest_edit_wins_while_recalculating_and_resumes(window, app):
+    window.initialize_mission()
+    finish_calculation(window, app)
+    window.presets.setCurrentIndex(3)
+    window.play_button.click()
+    assert window.calculating
+    assert window.velocity.isEnabled()
+    window.presets.setCurrentIndex(4)
+    window.timestep.setValue(2)
+    finish_calculation(window, app)
+    assert window.playback.trajectory.config == SCENARIOS[4].configuration(dt=2)
+    assert window.playback.playing
+    assert window.view.trajectory.times[1] == 2
+    window.presets.setCurrentIndex(3)
+    finish_calculation(window, app)
+    assert window.playback.playing
+    assert window.playback.trajectory.config == SCENARIOS[3].configuration()
 
 
 @pytest.mark.parametrize("field,value", [("altitude", 900), ("velocity", 7),

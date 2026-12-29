@@ -7,7 +7,7 @@ from random import Random
 
 from PySide6.QtCore import QPointF, QRectF, Qt
 from PySide6.QtGui import (
-    QColor, QFont, QPainter, QPainterPath, QPen, QPixmap, QPolygonF, QRadialGradient,
+    QColor, QFont, QPainter, QPainterPath, QPen, QPixmap, QRadialGradient,
 )
 from PySide6.QtWidgets import QWidget
 
@@ -17,6 +17,11 @@ from orbit.diagnostics import semi_major_axis
 from orbit.state import SatelliteState
 from orbit.gui import theme
 from orbit.gui.model import Camera, Trajectory, apsides
+
+
+# Give low orbits a common scale so editing altitude moves the satellite
+# against a fixed Earth. Larger trajectories still fit with some margin.
+LOW_ORBIT_EXTENT_M = 9_000_000
 
 
 # Original, deliberately simplified coastline sketches (longitude, latitude).
@@ -74,7 +79,7 @@ class OrbitalView(QWidget):
         self.mode = "Realistic"
         self.show_vectors = False
         self.zoom = 1.0
-        self.extent = EARTH_RADIUS_M + 800_000
+        self.extent = LOW_ORBIT_EXTENT_M
         self.earth_image = QPixmap(str(Path(__file__).parent / "assets" / "earth_nasa.jpg"))
         self._earth_key = None
         self._earth_cache = QPixmap()
@@ -88,8 +93,9 @@ class OrbitalView(QWidget):
 
     def set_trajectory(self, trajectory: Trajectory) -> None:
         self.trajectory = trajectory
-        self.extent = max(EARTH_RADIUS_M * 1.12,
-                          max(state.radius() for _, state in trajectory.result.states))
+        farthest = max(state.radius() for _, state in trajectory.result.states)
+        self.extent = max(LOW_ORBIT_EXTENT_M, farthest + 500_000)
+        self._path_key = None
         self.reset_camera()
 
     def set_frame(self, time: float, state: SatelliteState, impacted: bool) -> None:
@@ -246,6 +252,29 @@ class OrbitalView(QWidget):
             painter.drawLine(end, end - QPointF(ux * 8 - sign * uy * 4,
                                                 uy * 8 + sign * ux * 4))
 
+    def _launch_altitude(self, painter, camera, point):
+        """Dimension the true gap from the surface to the +x launch point."""
+        if self.height() < 170 or point.x() > self.width() - 30:
+            return
+        surface = QPointF(*camera.to_screen(EARTH_RADIUS_M, 0))
+        baseline = point.y() + 32
+        painter.save()
+        painter.setPen(QPen(QColor(theme.SECONDARY), 1, Qt.PenStyle.DotLine))
+        for start in (surface, point):
+            painter.drawLine(start, QPointF(start.x(), baseline))
+        painter.setPen(QPen(QColor(theme.ACCENT), 1.3))
+        painter.drawLine(QPointF(surface.x(), baseline), QPointF(point.x(), baseline))
+        for x in (surface.x(), point.x()):
+            painter.drawLine(QPointF(x, baseline - 4), QPointF(x, baseline + 4))
+        km = self.state.altitude() / 1000
+        distance = f"{km:,.3f}".rstrip("0").rstrip(".")
+        caption = f"{distance} km"
+        width = painter.fontMetrics().horizontalAdvance(caption)
+        x = min(point.x() + 10, self.width() - width - 12)
+        y = baseline + (5 if x > point.x() else 20)
+        painter.drawText(QPointF(x, y), caption)
+        painter.restore()
+
     def paintEvent(self, event):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
@@ -280,21 +309,27 @@ class OrbitalView(QWidget):
                 painter.setBrush(Qt.BrushStyle.NoBrush)
                 painter.drawEllipse(point, 12, 12)
             else:
+                if self.time == 0:
+                    self._launch_altitude(painter, camera, point)
                 if self.show_vectors:
                     self._arrow(painter, point, self.state.vx, self.state.vy, theme.NOMINAL, 58)
                     self._arrow(painter, point, *gravitational_acceleration(self.state.x, self.state.y),
                                 theme.WARNING, 44)
                 painter.save()
                 painter.translate(point)
-                painter.rotate(-degrees(atan2(self.state.vy, self.state.vx)))
+                # Draw the arrays parallel to the local horizon. A fixed-size
+                # symbol keeps altitude edits visible even in low orbits.
+                painter.rotate(-degrees(atan2(self.state.y, self.state.x)))
                 painter.setPen(QPen(QColor(theme.ACCENT), 1))
                 painter.setBrush(QColor("#163F60"))
-                painter.drawRect(QRectF(-5, -19, 10, 12))
-                painter.drawRect(QRectF(-5, 7, 10, 12))
-                painter.drawLine(QPointF(0, -19), QPointF(0, 19))
+                painter.drawLine(QPointF(0, -9), QPointF(0, 9))
+                for y in (-18, 7):
+                    painter.drawRect(QRectF(-4, y, 8, 11))
+                    painter.drawLine(QPointF(-4, y + 5.5), QPointF(4, y + 5.5))
                 painter.setBrush(QColor(theme.TEXT))
-                painter.drawPolygon(QPolygonF([QPointF(9, 0), QPointF(4, -5),
-                                                QPointF(-6, -5), QPointF(-6, 5), QPointF(4, 5)]))
+                painter.drawRoundedRect(QRectF(-4, -5, 9, 10), 2, 2)
+                painter.drawLine(QPointF(5, 0), QPointF(9, 0))
+                painter.drawEllipse(QPointF(9, 0), 1.5, 1.5)
                 painter.restore()
         painter.setFont(QFont("Segoe UI", 9))
         painter.setPen(QColor(theme.SECONDARY))

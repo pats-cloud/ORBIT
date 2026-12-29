@@ -3,7 +3,7 @@
 from math import hypot
 from time import perf_counter
 
-from PySide6.QtCore import QSignalBlocker, QThread, QTimer, Qt, Signal
+from PySide6.QtCore import QSignalBlocker, QThread, QTimer, Qt
 from PySide6.QtWidgets import (
     QAbstractSpinBox, QCheckBox, QComboBox, QFrame, QHBoxLayout, QLabel,
     QMainWindow, QPushButton, QScrollArea, QSlider, QVBoxLayout, QWidget,
@@ -23,21 +23,20 @@ from orbit.gui.widgets import Disclosure, PrecisionSpinBox
 class CalculationWorker(QThread):
     """Only immutable Python physics results cross the thread boundary."""
 
-    ready = Signal(object, float)
-    failed = Signal(str)
-
     def __init__(self, config: MissionConfig, parent=None):
         super().__init__(parent)
         self.config = config
+        self.trajectory = None
+        self.error = None
+        self.elapsed = 0.0
 
     def run(self):
         started = perf_counter()
         try:
-            trajectory = Trajectory.calculate(self.config)
+            self.trajectory = Trajectory.calculate(self.config)
         except Exception as error:
-            self.failed.emit(f"Calculation failed: {error}")
-        else:
-            self.ready.emit(trajectory, perf_counter() - started)
+            self.error = f"Calculation failed: {error}"
+        self.elapsed = perf_counter() - started
 
 
 def label(text, name=None, wrap=False):
@@ -79,6 +78,11 @@ class MissionWindow(QMainWindow):
         self.last_frame = None
         self.calculating = False
         self._close_pending = False
+        self._resume_after_update = False
+        self._auto_apply = QTimer(self)
+        self._auto_apply.setSingleShot(True)
+        self._auto_apply.setInterval(200)
+        self._auto_apply.timeout.connect(self._apply_edits)
         self._previous_tick = perf_counter()
         self._active_name = ""
         self._draft_config = SCENARIOS[0].configuration()
@@ -166,7 +170,7 @@ class MissionWindow(QMainWindow):
         self.step_button = button("Single-step", self.single_step)
         self.advanced.body_layout.addWidget(self.step_button)
         self.advanced.body_layout.addWidget(label(
-            "Timestep changes apply on initialization. Single-step advances the active mission.",
+            "The timestep sets the simulated seconds per step. Playback speed sets how fast you watch.",
             "muted", True))
         box.addWidget(self.advanced)
         box.addStretch()
@@ -195,7 +199,8 @@ class MissionWindow(QMainWindow):
         self.error_label = label("", "error", True)
         self.error_label.hide()
         controls.addWidget(self.error_label)
-        self.initialize_button = button("Initialize mission", self.initialize_mission, True)
+        controls.addWidget(label("Press Enter or leave a field to update the orbit.", "muted", True))
+        self.initialize_button = button("Apply and restart", self.initialize_mission, True)
         controls.addWidget(self.initialize_button)
         outer.addWidget(footer)
         return container
@@ -344,6 +349,12 @@ class MissionWindow(QMainWindow):
         index = matching_scenario(config)
         with QSignalBlocker(self.presets):
             self.presets.setCurrentIndex(-1 if index is None else index)
+        if self.playback and not self.calculating:
+            if configurations_match(config, self.playback.trajectory.config):
+                self._auto_apply.stop()
+            else:
+                self._auto_apply.start()
+            self._update_buttons()
         self._refresh_input_status()
 
     def _refresh_input_status(self):
@@ -388,9 +399,18 @@ class MissionWindow(QMainWindow):
             self.error_label.setText(str(error))
             self.error_label.show()
             return
+        self._start_calculation(config, resume=False)
+
+    def _apply_edits(self):
+        # Read committed values only. A second field may still be mid-edit.
+        self._start_calculation(self._draft_config, resume=self.playback.playing)
+
+    def _start_calculation(self, config, *, resume):
+        self._auto_apply.stop()
+        self._resume_after_update = resume
         self.pause()
         self.calculating = True
-        self.config_panel.setEnabled(False)
+        self.initialize_button.setEnabled(False)
         self.error_label.clear()
         self.error_label.hide()
         self.status_label.setText("Calculating")
@@ -398,8 +418,6 @@ class MissionWindow(QMainWindow):
         if self.worker:
             self.worker.deleteLater()
         self.worker = CalculationWorker(config, self)
-        self.worker.ready.connect(self._mission_ready)
-        self.worker.failed.connect(self._mission_failed)
         self.worker.finished.connect(self._worker_finished)
         self.worker.start()
         self._update_buttons()
@@ -420,30 +438,49 @@ class MissionWindow(QMainWindow):
 
     def _worker_finished(self):
         self.calculating = False
-        self.config_panel.setEnabled(True)
+        if self._close_pending:
+            self.close()
+            return
+        # Serialize calculations and discard stale results, including failures.
+        if not configurations_match(self.worker.config, self._draft_config):
+            self._start_calculation(self._draft_config, resume=self._resume_after_update)
+            return
+        self.initialize_button.setEnabled(True)
+        if self.worker.error:
+            self._mission_failed(self.worker.error)
+        else:
+            self._mission_ready(self.worker.trajectory, self.worker.elapsed)
+            if self._resume_after_update:
+                self._previous_tick = perf_counter()
+                self.playback.play()
         if self.playback is None:
             self.status_label.setText("Error")
         self._refresh_input_status()
         self.refresh_frame()
-        if self._close_pending:
-            self.close()
 
     def _update_buttons(self):
         ready = self.playback is not None and not self.calculating
         for widget in (self.restart_button, self.speed, self.timeline):
             widget.setEnabled(ready)
-        self.play_button.setEnabled(ready and not self.playback.ended)
-        self.play_button.setText("Pause" if self.playback and self.playback.playing else "Play")
-        self.step_button.setEnabled(ready and not self.playback.ended)
+        self.play_button.setEnabled(self.calculating or self._auto_apply.isActive()
+                                    or (ready and not self.playback.ended))
+        playing = self._resume_after_update if self.calculating else self.playback and self.playback.playing
+        self.play_button.setText("Pause" if playing else "Play")
+        self.step_button.setEnabled(ready and not self.playback.ended and not self._auto_apply.isActive())
 
     def toggle_playback(self):
-        if self.playback and self.playback.playing:
+        if self.calculating:
+            self._resume_after_update = not self._resume_after_update
+            self._update_buttons()
+        elif self.playback and self.playback.playing:
             self.pause()
         else:
             self.play()
 
     def play(self):
-        if self.playback and not self.calculating:
+        if self._auto_apply.isActive():
+            self._start_calculation(self._draft_config, resume=True)
+        elif self.playback and not self.calculating:
             self._previous_tick = perf_counter()
             self.playback.play()
             self.refresh_frame()
@@ -541,7 +578,8 @@ class MissionWindow(QMainWindow):
                 f"Impact position (Earth-centered): x {x / 1000:,.3f} km · y {y / 1000:,.3f} km")
 
     def closeEvent(self, event):
-        if self.worker and self.worker.isRunning():
+        self._auto_apply.stop()
+        if self.calculating:
             self._close_pending = True
             self.status_label.setText("Finishing")
             event.ignore()

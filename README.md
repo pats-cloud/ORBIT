@@ -22,15 +22,23 @@ the project; this implementation was exercised with Python 3.13.14 and PySide6
 6.12.1 on Windows.
 
 Choose a preset or edit altitude, tangential speed, circular-speed percentage,
-and physics timestep. Select **Initialize mission**, then use **Play**, **Pause**,
+and physics timestep. Press **Enter** or leave the field to update the orbit.
+Presets apply automatically. A running mission restarts with the new inputs
+and continues playing. A paused mission stays paused at the new starting point.
+Use **Apply and restart** to recalculate and pause, or use **Play**, **Pause**,
 **Restart**, **Single-step**, or the timeline. Playback multipliers do not change
 the physics timestep. Missions run for up to 12,000 simulated seconds, ending
-at the first surface impact. Input changes take effect on initialization.
+at the first surface impact.
+
+Try the **Circular Orbit** preset while paused. Change altitude from 400 km to
+2,000 km and press Enter. Earth stays the same size and the cyan launch ruler
+shows the change in distance from the surface. Larger trajectories zoom out
+automatically to keep the entire path visible.
 
 The orbital view includes realistic and technical Earth modes, optional
 direction vectors, camera zoom, and an equal physical scale on both axes.
 Earth geography is illustrative; this is an orbital-plane view, not a ground
-track. On short laptop displays, scroll the configuration sidebar; Initialize
+track. On short laptop displays, scroll the configuration sidebar. Apply and restart
 stays visible. Advanced Settings and Engineering Diagnostics expand on demand.
 
 See [milestone 2.6 documentation](docs/MILESTONE_2_6.md) for the engineering
