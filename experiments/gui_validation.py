@@ -17,7 +17,7 @@ from PySide6.QtGui import QFontDatabase, QPixmap
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication
 
-from orbit.gui.model import SCENARIOS, telemetry
+from orbit.gui.model import MISSION_DURATION_S, SCENARIOS, telemetry
 from orbit.gui.window import MissionWindow
 
 
@@ -30,6 +30,11 @@ def initialize(window, app, index):
         app.processEvents()
     if window.calculating or window.playback is None or window.error_label.text():
         raise RuntimeError(window.error_label.text() or "Initialization timed out")
+
+
+def save_capture(window, path):
+    if not window.grab().save(str(path)):
+        raise RuntimeError(f"Could not save {path.name}")
 
 
 def main():
@@ -53,12 +58,19 @@ def main():
         initialize(window, app, index)
         trajectory = window.playback.trajectory
         calculation = perf_counter() - started
-        window.timeline.setValue(10000)
+        window.timeline.setValue(window.timeline.maximum())
         app.processEvents()
-        assert window.playback.ended
-        assert window.view.state is window.last_frame
-        data = telemetry(window.last_frame, trajectory.initial_energy)
         result = trajectory.result
+        if (trajectory.config != scenario.configuration() or not window.playback.ended
+                or window.view.state is not result.states[-1][1]
+                or window.view.state is not window.last_frame):
+            raise RuntimeError(f"{scenario.name} did not display its final physics sample")
+        impact = scenario.name in {"Earth Impact", "Radial Free Fall"}
+        expected = "earth_impact" if impact else "duration_reached"
+        if (result.termination_reason != expected or window.view.impacted != impact
+                or (not impact and trajectory.duration != MISSION_DURATION_S)):
+            raise RuntimeError(f"Unexpected mission outcome for {scenario.name}")
+        data = telemetry(window.last_frame, trajectory.initial_energy)
         rows.append({
             "scenario": scenario.name,
             "initial_velocity_km_s": trajectory.config.velocity_km_s,
@@ -88,15 +100,14 @@ def main():
         window.mode.setCurrentText(mode)
         window.resize(width, height)
         app.processEvents()
-        if not window.grab().save(str(screenshots / filename)):
-            raise RuntimeError(f"Could not save {filename}")
+        save_capture(window, screenshots / filename)
     window.advanced.toggle.setChecked(True)
     window.diagnostics.toggle.setChecked(True)
     window.vectors.setChecked(True)
     for width, height in ((1366, 768), (1080, 680)):
         window.resize(width, height)
         app.processEvents()
-        window.grab().save(str(screenshots / f"orbit-engineering-{width}.png"))
+        save_capture(window, screenshots / f"orbit-engineering-{width}.png")
     window.advanced.toggle.setChecked(False)
     window.diagnostics.toggle.setChecked(False)
     window.vectors.setChecked(False)
@@ -104,7 +115,7 @@ def main():
     window.mode.setCurrentText("Realistic")
     window.resize(1366, 768)
     app.processEvents()
-    window.grab().save(str(screenshots / "orbit-offline-fallback.png"))
+    save_capture(window, screenshots / "orbit-offline-fallback.png")
     window.close()
     print(f"Verified all {len(rows)} presets; exported {results.name} and eight screenshots.")
     for row in rows:

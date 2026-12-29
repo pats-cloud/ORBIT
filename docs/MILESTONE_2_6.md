@@ -15,7 +15,7 @@ mode and camera controls sit above the orbital view; vectors are under Advanced
 Settings. Older screenshots and the implementation record below describe the
 original layout.
 
-The latest local review passed **329 tests** (18.13 s). Input tests cover
+See [validation results](../VALIDATION.md) for the current suite. Input tests cover
 typed edits, Play immediately after an edit, changing presets during a
 calculation, and the rendered positions at 400, 800 and 2,000 km. The
 Windows app also showed the satellite moving outward against a fixed Earth
@@ -66,10 +66,9 @@ The checkpoint contains exactly these six milestone 2.5 files:
 - `experiments/results/conservation_energy_by_orbit.csv`
 - `docs/MILESTONE_2_5.md`
 
-The pre-existing `.vscode/settings.json` and `src/orbit/__main__.py` edits were
-excluded and preserved byte-for-byte. No existing engine module or existing
-test was changed. Work remains on `feature/orbital-engine`. Milestone 2.6 is
-uncommitted. Nothing was pushed or merged, and `main` was not modified.
+The original desktop interface and engine were merged in
+[pull request #1](https://github.com/pats-cloud/ORBIT/pull/1). Later changes
+added automatic input updates and a consistent scale for low orbits.
 
 ## Operating the interface
 

@@ -524,7 +524,11 @@ class MissionWindow(QMainWindow):
         now = perf_counter()
         elapsed = now - self._previous_tick
         self._previous_tick = now
-        if self.playback and self.playback.playing and not self.calculating:
+        # Freeze the old clock as soon as an edit is committed. At 1000x it
+        # could otherwise hit Earth while edits are being grouped, making
+        # the replacement mission lose the user's choice to keep playing.
+        if (self.playback and self.playback.playing and not self.calculating
+                and not self._auto_apply.isActive()):
             self.playback.advance(elapsed)
             self.refresh_frame()
 

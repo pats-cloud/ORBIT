@@ -38,7 +38,8 @@ invalid inputs. Matching one example alone would not establish correctness.
 
 ## Exercise 1: escape speed
 
-Implement `escape_speed` in `src/orbit/exercises.py`. Energy per unit mass is
+Try deriving `escape_speed` before reading the worked example in
+`src/orbit/exercises.py`. Energy per unit mass is
 v^2/2 - mu/r. To just escape, the satellite can arrive infinitely far away
 with zero speed, so total energy is zero. Solve for v on paper, then translate
 your expression into Python. Import what you need from `math`.
@@ -48,10 +49,11 @@ Hint: the answer should be sqrt(2) times circular speed at the same radius.
 
 ## Exercise 2: energy in a circular orbit
 
-Implement `specific_orbital_energy`. Start with v^2/2 - mu/r and substitute
+Derive `specific_orbital_energy`. Start with v^2/2 - mu/r and substitute
 v^2 = mu/r. Simplify before writing code. Why is the answer negative? Why
 does raising the orbit make it less negative? Use J/kg, equivalent to m^2/s^2.
-Add a test showing that doubling radius halves the magnitude of the energy.
+Compare your result with the worked example and the radius-doubling test in
+`exercise_tests/test_exercises.py`.
 
 ## Exercise 3: make the demo yours
 

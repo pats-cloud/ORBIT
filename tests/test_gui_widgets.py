@@ -294,6 +294,48 @@ def test_latest_edit_wins_while_recalculating_and_resumes(window, app):
     assert window.playback.trajectory.config == SCENARIOS[3].configuration()
 
 
+def test_edit_just_before_impact_preserves_playback_intent(window, app):
+    window.presets.setCurrentIndex(4)
+    window.initialize_mission()
+    finish_calculation(window, app)
+    window.playback.seek(window.playback.trajectory.duration - 1)
+    window.speed.setCurrentText("1000x")
+    window.play()
+    window.presets.setCurrentIndex(0)
+    # One ordinary frame would take the old trajectory past impact.
+    window._previous_tick -= .016
+    window._tick()
+    finish_calculation(window, app)
+    assert window.playback.trajectory.config == SCENARIOS[0].configuration()
+    assert window.playback.playing
+    assert window.playback.speed == 1000
+
+
+def test_pause_during_update_wins_over_automatic_resume(window, app):
+    window.initialize_mission()
+    finish_calculation(window, app)
+    window.presets.setCurrentIndex(4)
+    window.play_button.click()
+    assert window.calculating
+    window.play_button.click()
+    finish_calculation(window, app)
+    assert not window.playback.playing
+    assert window.playback.time == 0
+    assert window.playback.trajectory.config == SCENARIOS[4].configuration()
+
+
+def test_close_with_another_edit_queued_does_not_launch_another_worker(window, app):
+    window.initialize_mission()
+    worker = window.worker
+    window.presets.setCurrentIndex(4)
+    window.close()
+    assert worker.wait(10_000)
+    app.processEvents()
+    assert not window.isVisible()
+    assert window.worker is worker
+    assert not window.calculating
+
+
 @pytest.mark.parametrize("field,value", [("altitude", 900), ("velocity", 7),
                                        ("fraction", 97), ("timestep", 2)])
 def test_each_mission_input_marks_custom_and_preset_restores_defaults(window, field, value):
