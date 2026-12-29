@@ -1,4 +1,4 @@
-# ORBIT
+# ORBIT · Satellite mission simulator
 
 A beginner-friendly, tested satellite mission simulator with two-dimensional
 gravity, Velocity Verlet integration, Earth impact detection, conservation
@@ -8,9 +8,12 @@ accounts, paid services, or network connection are needed to run the application
 
 ## Desktop mission control — milestone 2.6
 
-In the existing environment, install the optional GUI extra and launch:
+From the repository root in Windows PowerShell, create an environment with
+Python 3.11 or newer, install the desktop dependencies and launch ORBIT.
+Skip the first command if you already have a virtual environment.
 
 ```powershell
+py -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -e ".[dev,gui]"
 .\.venv\Scripts\python.exe -m orbit.gui
 ```
@@ -22,15 +25,23 @@ the project; this implementation was exercised with Python 3.13.14 and PySide6
 6.12.1 on Windows.
 
 Choose a preset or edit altitude, tangential speed, circular-speed percentage,
-and physics timestep. Select **Initialize mission**, then use **Play**, **Pause**,
+and physics timestep. Press **Enter** or leave the field to update the orbit.
+Presets apply automatically. A running mission restarts with the new inputs
+and continues playing. A paused mission stays paused at the new starting point.
+Use **Apply and restart** to recalculate and pause, or use **Play**, **Pause**,
 **Restart**, **Single-step**, or the timeline. Playback multipliers do not change
 the physics timestep. Missions run for up to 12,000 simulated seconds, ending
-at the first surface impact. Input changes take effect on initialization.
+at the first surface impact.
+
+Try the **Circular Orbit** preset while paused. Change altitude from 800 km to
+2,000 km and press Enter. Earth stays the same size and the cyan launch ruler
+shows the change in distance from the surface. Larger trajectories zoom out
+automatically to keep the entire path visible.
 
 The orbital view includes realistic and technical Earth modes, optional
 direction vectors, camera zoom, and an equal physical scale on both axes.
 Earth geography is illustrative; this is an orbital-plane view, not a ground
-track. On short laptop displays, scroll the configuration sidebar; Initialize
+track. On short laptop displays, scroll the configuration sidebar. Apply and restart
 stays visible. Advanced Settings and Engineering Diagnostics expand on demand.
 
 See [milestone 2.6 documentation](docs/MILESTONE_2_6.md) for the engineering
@@ -47,12 +58,12 @@ with an offline procedural fallback.
 .\.venv\Scripts\python.exe experiments/gui_validation.py
 ```
 
-The default suite includes the existing core tests, Qt-independent GUI logic,
-and optional Qt widget tests. If PySide6 is absent, only the widget-test module
+The default suite covers the engine, worked examples, playback and desktop
+controls. If PySide6 is absent, only the widget-test module
 is skipped. The validation script needs the GUI extra and reproduces eight
 offscreen screenshots in `docs/screenshots/refined/` plus
 `experiments/results/gui_refinement_validation.csv`.
-Native desktop captures are documented separately.
+See [Validation](VALIDATION.md) for the numerical checks and model limits.
 
 ## Windows / VS Code setup
 
@@ -78,13 +89,10 @@ the first command. Select `.venv\Scripts\python.exe` with VS Code's
 1. Read `docs/LEARNING.md` and `src/orbit/physics.py`.
 2. Run the demo, predict what doubling altitude changes, then edit
    `altitude_km` in `src/orbit/__main__.py` and run it again.
-3. Implement `src/orbit/exercises.py` yourself.
-4. Run `.\.venv\Scripts\python.exe -m pytest exercise_tests -q`.
-   Those tests intentionally fail until you finish the exercises.
-
-`tests/` checks the completed module; `exercise_tests/` checks your work and
-is excluded from the default test run. Neither skips nor expected-failure
-markers hide unfinished exercise implementations.
+3. Derive escape speed and circular orbital energy before comparing your
+   answers with the worked examples in `src/orbit/exercises.py`.
+4. Run `.\.venv\Scripts\python.exe -m pytest exercise_tests -q` to check
+   just those examples. They also run with the default suite.
 
 Completed engineering milestones are documented in `docs/MILESTONE_2_3.md`
 through `docs/MILESTONE_2_6.md`. The learning exercises remain independent of

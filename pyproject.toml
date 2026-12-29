@@ -20,5 +20,5 @@ gui = ["PySide6>=6.8,<7"]
 where = ["src"]
 
 [tool.pytest.ini_options]
-testpaths = ["tests"]
+testpaths = ["tests", "exercise_tests"]
 pythonpath = ["src"]

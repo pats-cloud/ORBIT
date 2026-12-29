@@ -1,8 +1,4 @@
-"""Run explicitly when ready: python -m pytest exercise_tests -q.
-
-These tests deliberately FAIL until you implement the exercises. They are
-outside default discovery so the working core can be checked independently.
-"""
+"""Check the worked examples independently with python -m pytest exercise_tests -q."""
 import math
 import pytest
 from orbit.exercises import escape_speed, specific_orbital_energy
