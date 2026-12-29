@@ -11,6 +11,10 @@ dependencies = []
 
 [project.optional-dependencies]
 dev = ["pytest>=8,<10"]
+gui = ["PySide6>=6.8,<7"]
+
+[tool.setuptools.package-data]
+"orbit.gui" = ["assets/*.jpg", "assets/*.md", "assets/*.svg", "assets/*.png"]
 
 [tool.setuptools.packages.find]
 where = ["src"]

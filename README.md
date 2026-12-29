@@ -1,8 +1,58 @@
 # ORBIT
 
-A beginner-friendly Python satellite mission simulator. Milestone 1 calculates
-circular speed and orbital period; it does not yet propagate a trajectory.
-No API keys or paid services are needed.
+A beginner-friendly, tested satellite mission simulator with two-dimensional
+gravity, Velocity Verlet integration, Earth impact detection, conservation
+diagnostics, and an optional PySide6 desktop mission-control interface.
+All missions are simulated using a spherical Earth in vacuum. No API keys,
+accounts, paid services, or network connection are needed to run the application.
+
+## Desktop mission control — milestone 2.6
+
+In the existing environment, install the optional GUI extra and launch:
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install -e ".[dev,gui]"
+.\.venv\Scripts\python.exe -m orbit.gui
+```
+
+After activating the environment, the equivalent launch command is
+`python -m orbit.gui`. Core physics and the command-line demo do not require Qt;
+install only `.[dev]` if you do not want the GUI. Python 3.11+ is supported by
+the project; this implementation was exercised with Python 3.13.14 and PySide6
+6.12.1 on Windows.
+
+Choose a preset or edit altitude, tangential speed, circular-speed percentage,
+and physics timestep. Select **Initialize mission**, then use **Play**, **Pause**,
+**Restart**, **Single-step**, or the timeline. Playback multipliers do not change
+the physics timestep. Missions run for up to 12,000 simulated seconds, ending
+at the first surface impact. Input changes take effect on initialization.
+
+The orbital view includes realistic and technical Earth modes, optional
+direction vectors, camera zoom, and an equal physical scale on both axes.
+Earth geography is illustrative; this is an orbital-plane view, not a ground
+track. On short laptop displays, scroll the configuration sidebar; Initialize
+stays visible. Advanced Settings and Engineering Diagnostics expand on demand.
+
+See [milestone 2.6 documentation](docs/MILESTONE_2_6.md) for the engineering
+design, validation, screenshots, limits, and attribution. The realistic mode
+uses a locally cached [NASA Apollo 17 photograph](https://science.nasa.gov/svs/the-blue-marble-from-apollo-17-101/)
+with an offline procedural fallback.
+
+![ORBIT desktop mission control](docs/screenshots/refined/orbit-realistic-1920.png)
+
+## Validate the application
+
+```powershell
+.\.venv\Scripts\python.exe -m pytest -q
+.\.venv\Scripts\python.exe experiments/gui_validation.py
+```
+
+The default suite includes the existing core tests, Qt-independent GUI logic,
+and optional Qt widget tests. If PySide6 is absent, only the widget-test module
+is skipped. The validation script needs the GUI extra and reproduces eight
+offscreen screenshots in `docs/screenshots/refined/` plus
+`experiments/results/gui_refinement_validation.csv`.
+Native desktop captures are documented separately.
 
 ## Windows / VS Code setup
 
@@ -36,5 +86,6 @@ the first command. Select `.venv\Scripts\python.exe` with VS Code's
 is excluded from the default test run. Neither skips nor expected-failure
 markers hide unfinished exercise implementations.
 
-Next milestones: 2D gravity vectors, a time integrator with energy checks,
-orbit plotting, then mission maneuvers. Learn and test each before adding UI.
+Completed engineering milestones are documented in `docs/MILESTONE_2_3.md`
+through `docs/MILESTONE_2_6.md`. The learning exercises remain independent of
+the completed engine and desktop application.
