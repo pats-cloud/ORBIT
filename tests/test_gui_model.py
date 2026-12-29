@@ -198,6 +198,12 @@ def test_mission_clock_does_not_wrap_hours():
     assert mission_time(90_000) == "25:00:00.0"
 
 
+def test_mission_clock_carries_rounded_seconds():
+    assert mission_time(59.94) == "00:00:59.9"
+    assert mission_time(59.99) == "00:01:00.0"
+    assert mission_time(3599.99) == "01:00:00.0"
+
+
 @pytest.mark.parametrize("index", range(5))
 def test_configuration_names_match_complete_presets(index):
     config = SCENARIOS[index].configuration()

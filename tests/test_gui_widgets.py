@@ -138,6 +138,23 @@ def test_earth_modes_render_at_desktop_and_laptop_sizes(window, app, mode, expan
     assert window.view.zoom == 1
 
 
+def test_timeline_endpoints_remain_seekable_near_impact(window, app):
+    window.presets.setCurrentIndex(3)
+    window.initialize_mission()
+    finish_calculation(window, app)
+    playback = window.playback
+    playback.seek(0.01)
+    window.refresh_frame()
+    window.timeline.setValue(window.timeline.minimum())
+    assert playback.time == 0
+    playback.seek(playback.trajectory.duration - 0.01)
+    window.refresh_frame()
+    assert not window.view.impacted
+    window.timeline.setValue(window.timeline.maximum())
+    assert window.view.impacted
+    assert window.last_frame is playback.trajectory.result.states[-1][1]
+
+
 def test_surface_impact_and_zero_duration_timeline(window, app):
     window.altitude.setValue(0)
     window.initialize_mission()

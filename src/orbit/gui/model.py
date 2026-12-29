@@ -264,6 +264,8 @@ def apsides(state: SatelliteState) -> tuple[tuple[str, float, float], ...]:
 
 def mission_time(seconds: float) -> str:
     """Human-readable mission clock; never wrap after 24 hours."""
-    hours, remainder = divmod(max(0, seconds), 3600)
+    # Round once before splitting so 59.99 seconds carries into the next minute.
+    whole_seconds, tenths = divmod(round(max(0, seconds) * 10), 10)
+    hours, remainder = divmod(whole_seconds, 3600)
     minutes, seconds = divmod(remainder, 60)
-    return f"{int(hours):02d}:{int(minutes):02d}:{seconds:04.1f}"
+    return f"{hours:02d}:{minutes:02d}:{seconds:02d}.{tenths}"

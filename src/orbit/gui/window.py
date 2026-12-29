@@ -466,7 +466,8 @@ class MissionWindow(QMainWindow):
     def _seek(self, value):
         if self.playback and not self.calculating:
             self.playback.pause()
-            self.playback.seek(self.playback.trajectory.duration * value / 10000)
+            fraction = value / self.timeline.maximum()
+            self.playback.seek(self.playback.trajectory.duration * fraction)
             self.refresh_frame()
 
     def _speed_changed(self, text):
@@ -499,8 +500,17 @@ class MissionWindow(QMainWindow):
         self.view.set_frame(playback.time, state, impact)
         self.elapsed.setText(f"{mission_time(playback.time)} / {mission_time(playback.trajectory.duration)}")
         with QSignalBlocker(self.timeline):
-            duration = playback.trajectory.duration
-            self.timeline.setValue(round(10000 * playback.time / duration) if duration else 10000)
+            # Reserve each endpoint for its exact time. Otherwise a seek to
+            # an already rounded slider value emits no valueChanged signal.
+            end = self.timeline.maximum()
+            if playback.ended:
+                position = end
+            elif playback.time == 0:
+                position = 0
+            else:
+                position = round(end * playback.time / playback.trajectory.duration)
+                position = min(end - 1, max(1, position))
+            self.timeline.setValue(position)
         displays = {
             "altitude": f"{max(0, values.altitude_km):,.1f}",
             "speed": f"{values.speed_km_s:.3f}", "gravity": f"{values.acceleration_m_s2:.4f}",

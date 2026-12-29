@@ -38,7 +38,7 @@ design, validation, screenshots, limits, and attribution. The realistic mode
 uses a locally cached [NASA Apollo 17 photograph](https://science.nasa.gov/svs/the-blue-marble-from-apollo-17-101/)
 with an offline procedural fallback.
 
-![ORBIT desktop mission control](docs/screenshots/orbit-realistic-desktop.jpg)
+![ORBIT desktop mission control](docs/screenshots/refined/orbit-realistic-1920.png)
 
 ## Validate the application
 
